@@ -94,3 +94,20 @@ def test_non_positive_limit_is_rejected(tmp_path):
     path.write_text(text, encoding="utf-8")
     with pytest.raises(ValueError):
         load_config(path)
+
+
+def test_cache_reads_use_the_cache_read_price_when_the_table_has_one():
+    price = ModelPrice(Decimal("4"), Decimal("20"), Decimal("0.2"))
+    assert cost_usd(price, 0, 0, cache_read_tokens=1_000_000) == Decimal("0.2")
+    assert cost_usd(price, 0, 0, cache_write_tokens=1_000_000) == Decimal("5")
+    assert cost_usd(price, 1_000_000, 1_000_000) == Decimal("24")
+
+
+def test_config_file_gives_the_cache_read_price_only_where_it_is_listed():
+    from pathlib import Path
+
+    from ci_failure_analyzer.analysis.budget import load_config
+
+    config = load_config(Path(__file__).resolve().parent.parent / "configs" / "analysis.toml")
+    assert config.price("claude-opus-5-5").cache_read_per_mtok == Decimal("0.20")
+    assert config.price("claude-haiku-5-5").cache_read_per_mtok is None
