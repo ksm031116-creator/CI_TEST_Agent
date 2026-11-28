@@ -19,6 +19,9 @@ date = "2026-11-03"
 [pricing.models.claude-opus-5-5]
 input_per_mtok = 4.00
 output_per_mtok = 20.00
+# Used only by runs that turn prompt caching on (2026-11-24). Cache writes are
+# charged at 1.25x input in analysis/budget.py.
+cache_read_per_mtok = 0.20
 
 [pricing.models.claude-sonnet-5-5]
 input_per_mtok = 2.00

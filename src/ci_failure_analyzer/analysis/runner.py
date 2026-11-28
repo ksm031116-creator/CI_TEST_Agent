@@ -64,6 +64,7 @@ class ModelClient(Protocol):
         schema: dict,
         tools: list[dict] | None = None,
         tool_choice: dict | None = None,
+        cache: bool = False,
     ) -> ModelReply: ...
 
 
@@ -86,6 +87,7 @@ class AnthropicClient:
         schema: dict,
         tools: list[dict] | None = None,
         tool_choice: dict | None = None,
+        cache: bool = False,
     ) -> ModelReply:
         # Methods A and B send no tools; the request is then exactly what it was
         # before tools existed.
@@ -94,6 +96,10 @@ class AnthropicClient:
             extra["tools"] = tools
         if tool_choice is not None:
             extra["tool_choice"] = tool_choice
+        if cache:
+            # Automatic caching: the API caches up to the last cacheable block,
+            # so each call of a run reads what the call before it sent.
+            extra["cache_control"] = {"type": "ephemeral"}
         with self._client.messages.stream(
             model=model,
             max_tokens=max_tokens,

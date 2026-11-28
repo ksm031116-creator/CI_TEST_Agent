@@ -88,7 +88,8 @@ def load_runs(case_ids: list[str], model: str) -> dict[str, list[tuple[dict, dic
     runs: dict[str, list] = {case_id: [] for case_id in case_ids}
     for manifest_path in sorted(RUNS_ROOT.glob("*/manifest.json")):
         manifest = read_json(manifest_path)
-        if manifest.get("case_id") not in runs:
+        if manifest.get("case_id") not in runs or manifest.get("experiment"):
+            # Experiment runs were made with changed limits or settings; they are not results.
             continue
         if manifest.get("model") != model or manifest.get("prompt_sha256") != prompt_identity(manifest.get("method"))[1]:
             continue

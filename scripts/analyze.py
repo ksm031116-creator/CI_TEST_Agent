@@ -13,6 +13,10 @@ configs/analysis.toml. A bundle outside the analysis scope gets an out_of_scope
 report without a model call. A (bundle, method) pair that already has a run
 with the same model and prompt is skipped unless --rerun is given. Method C makes
 several model calls per run within the limits of analysis/agent.py.
+
+--max-tool-calls, --max-model-calls and --cache change how a method C run is
+made, so they need --experiment NAME. Such a run is marked in its manifest, is
+never reused, and is left out by scripts/evaluate.py.
 """
 
 from __future__ import annotations
@@ -98,6 +102,8 @@ def find_existing(input_id: str, method: str, model: str, prompt_hash: str, cont
     wanted = (input_id, method, model, prompt_hash, context_hash)
     for manifest_path in sorted(RUNS_ROOT.glob("*/manifest.json")):
         m = read_json(manifest_path)
+        if m.get("experiment"):
+            continue
         found = (m.get("input_id"), m.get("method"), m.get("model"), m.get("prompt_sha256"), m.get("context_sha256"))
         if found == wanted:
             return manifest_path.parent
@@ -164,7 +170,7 @@ def analyze(case_id: str | None, input_id: str, method: str, args: argparse.Name
         context_hash = sha256_text(build_context(BundleReader(bundle), validation.report, method).text)
     prompt_version, prompt_hash = prompt_identity(method)
     existing = find_existing(input_id, method, config.model, prompt_hash, context_hash)
-    if existing is not None and not args.rerun:
+    if existing is not None and not args.rerun and not args.experiment:
         return {"case_id": case_id, "method": method, "skipped": existing.name}
 
     short_id = case_id or input_id.rsplit("-j", 1)[-1][-6:]
@@ -185,6 +191,8 @@ def analyze(case_id: str | None, input_id: str, method: str, args: argparse.Name
         "pricing_date": config.pricing_date,
         "started_at": datetime.now(KST).isoformat(timespec="seconds"),
     }
+    if args.experiment:
+        manifest["experiment"] = args.experiment
 
     started = time.monotonic()
     if not validation.analyzable:
@@ -206,14 +214,26 @@ def analyze(case_id: str | None, input_id: str, method: str, args: argparse.Name
         purpose = f"analyze:{case_id or input_id}:{method}:{run_dir.name}"
         extra: dict = {}
         if method == METHOD_C:
-            result = run_agent(reader, validation.report, args.client(), ledger, purpose, ceiling)
+            limits = {
+                "tool_calls": MAX_TOOL_CALLS if args.max_tool_calls is None else args.max_tool_calls,
+                "model_calls": MAX_MODEL_CALLS if args.max_model_calls is None else args.max_model_calls,
+                "run_cost_usd": str(MAX_RUN_COST_USD),
+            }
+            result = run_agent(
+                reader,
+                validation.report,
+                args.client(),
+                ledger,
+                purpose,
+                ceiling,
+                max_tool_calls=limits["tool_calls"],
+                max_model_calls=limits["model_calls"],
+                cache=args.cache,
+            )
             attempts = agent_records(result, run_dir)
             extra = {
-                "limits": {
-                    "tool_calls": MAX_TOOL_CALLS,
-                    "model_calls": MAX_MODEL_CALLS,
-                    "run_cost_usd": str(MAX_RUN_COST_USD),
-                },
+                "limits": limits,
+                "prompt_cache": args.cache,
                 "tool_call_count": len(result.session.calls),
                 "refused_tool_calls": result.session.refused_calls,
                 "tool_calls": result.session.calls,
@@ -240,6 +260,8 @@ def analyze(case_id: str | None, input_id: str, method: str, args: argparse.Name
             "attempts": attempts,
             "input_tokens": sum(a["input_tokens"] for a in attempts),
             "output_tokens": sum(a["output_tokens"] for a in attempts),
+            "cache_write_tokens": sum(a["cache_write_tokens"] for a in attempts),
+            "cache_read_tokens": sum(a["cache_read_tokens"] for a in attempts),
             "cost_usd": str(result.cost_usd),
         } | extra
     manifest["duration_seconds"] = round(time.monotonic() - started, 1)
@@ -258,7 +280,16 @@ def main() -> int:
     parser.add_argument("--ceiling-usd", help="stop before total recorded spending could pass this amount")
     parser.add_argument("--rerun", action="store_true", help="run again even if a matching run exists")
     parser.add_argument("--allow-holdout", action="store_true", help="only for the final evaluation")
+    parser.add_argument("--experiment", help="mark the runs as an experiment of this name; evaluate.py leaves them out")
+    parser.add_argument("--max-tool-calls", type=int, help="method C only; needs --experiment")
+    parser.add_argument("--max-model-calls", type=int, help="method C only; needs --experiment")
+    parser.add_argument("--cache", action="store_true", help="method C only: turn prompt caching on; needs --experiment")
     args = parser.parse_args()
+    changed = args.cache or args.max_tool_calls is not None or args.max_model_calls is not None
+    if changed and not args.experiment:
+        parser.error("--max-tool-calls, --max-model-calls and --cache need --experiment NAME")
+    if changed and args.method != [METHOD_C]:
+        parser.error("--max-tool-calls, --max-model-calls and --cache apply to --method C only")
 
     load_env_file(ROOT / ".env")
     ledger = UsageLedger(LEDGER_PATH, load_config(CONFIG_PATH))

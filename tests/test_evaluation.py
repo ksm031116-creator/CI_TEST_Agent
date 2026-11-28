@@ -302,3 +302,36 @@ def test_exploration_row_compares_what_was_read_with_the_labelled_cause():
     row = exploration_row(manifest, {"root_cause": {"file": None}})
     assert (row["cause_file_read"], row["cause_line_read"]) == (None, None)
     assert exploration_row({"run_id": "r", "case_id": "case-x"}, {"root_cause": {}}) is None
+
+
+def test_evaluator_leaves_out_experiment_runs_and_runs_of_another_prompt(tmp_path, monkeypatch):
+    import importlib.util
+    import json
+
+    from ci_failure_analyzer.analysis.prompt import prompt_identity
+
+    spec = importlib.util.spec_from_file_location(
+        "evaluate_script", Path(__file__).resolve().parent.parent / "scripts" / "evaluate.py"
+    )
+    evaluate = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(evaluate)
+    monkeypatch.setattr(evaluate, "RUNS_ROOT", tmp_path)
+
+    def run(name, method, **extra):
+        (tmp_path / name).mkdir()
+        manifest = {
+            "run_id": name,
+            "case_id": "case-x",
+            "method": method,
+            "model": "m",
+            "prompt_sha256": prompt_identity(method)[1],
+        } | extra
+        (tmp_path / name / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+
+    run("1_A", "A")
+    run("2_C", "C")
+    run("3_C_limits", "C", experiment="limit_check")
+    run("4_C_old_prompt", "C", prompt_sha256="0" * 64)
+    run("5_C_other_model", "C", model="other")
+    found = evaluate.load_runs(["case-x"], "m")
+    assert [manifest["run_id"] for manifest, _, _ in found["case-x"]] == ["1_A", "2_C"]
