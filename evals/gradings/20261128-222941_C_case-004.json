@@ -1,0 +1,21 @@
+{
+  "spec_version": "1",
+  "run_id": "20261128-222941_C_case-004",
+  "case_id": "case-004",
+  "method": "C",
+  "report_sha256": "b26e0f3648385851d97537d6417912caac591a1ee07a92e34055cbdf4117c160",
+  "conclusion": "insufficient_evidence",
+  "top_candidate": {
+    "index": 1,
+    "confidence": "medium",
+    "summary": "CI가 내려받은 공유 가격 데이터(prices.csv, test-data 릴리스)의 단가가 테스트의 기준값 11660을 정할 때 전제한 단가와 다를 가능성이 큽니다."
+  },
+  "top_candidate_key": "external_price_data",
+  "verdict": "match",
+  "matched_candidate": 1,
+  "partial_reasons": [],
+  "rationale": "보류하면서 릴리스의 prices.csv 단가가 기대값의 전제와 다를 가능성을 1순위로 들었고, 확인 방법에 파일의 단가 확인이 있다.",
+  "grader": "claude (1차 채점, 분석을 만든 쪽)",
+  "graded_on": "2026-11-28",
+  "review": null
+}
