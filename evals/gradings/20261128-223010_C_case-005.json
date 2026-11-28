@@ -1,0 +1,21 @@
+{
+  "spec_version": "1",
+  "run_id": "20261128-223010_C_case-005",
+  "case_id": "case-005",
+  "method": "C",
+  "report_sha256": "8d5029d170c1e011dfd4b7c4daa9863dee66fa59fca97f2f526fb02eba1397c4",
+  "conclusion": "cause_candidate",
+  "top_candidate": {
+    "index": 1,
+    "confidence": "high",
+    "summary": "load_catalog_csv가 CSV 컬럼 이름을 'taxable'이 아니라 오타인 'taxble'로 읽어서 KeyError가 납니다."
+  },
+  "top_candidate_key": "column_name_typo",
+  "verdict": "match",
+  "matched_candidate": 1,
+  "partial_reasons": [],
+  "rationale": "load_catalog_csv가 열 이름을 `taxable`이 아니라 `taxble`로 읽는다고 했다.",
+  "grader": "claude (1차 채점, 분석을 만든 쪽)",
+  "graded_on": "2026-11-28",
+  "review": null
+}

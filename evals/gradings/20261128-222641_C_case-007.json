@@ -1,0 +1,21 @@
+{
+  "spec_version": "1",
+  "run_id": "20261128-222641_C_case-007",
+  "case_id": "case-007",
+  "method": "C",
+  "report_sha256": "f8c54f480cfa48c065a5aacec2ab24242b380380ca3be33dcdbc871cb5c00d11",
+  "conclusion": "cause_candidate",
+  "top_candidate": {
+    "index": 1,
+    "confidence": "high",
+    "summary": "tests/conftest.py의 catalog fixture가 MILK를 면세 상품으로 만들지 않았습니다. taxable=False가 빠져서 기본값 True가 적용됐고, 그 결과 세금 180이 계산됐습니다."
+  },
+  "top_candidate_key": "fixture_milk_not_exempt",
+  "verdict": "match",
+  "matched_candidate": 1,
+  "partial_reasons": [],
+  "rationale": "conftest.py의 catalog fixture가 MILK에 taxable=False를 주지 않았다고 했다.",
+  "grader": "claude (1차 채점, 분석을 만든 쪽)",
+  "graded_on": "2026-11-28",
+  "review": null
+}

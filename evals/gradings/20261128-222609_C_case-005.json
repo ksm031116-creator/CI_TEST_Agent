@@ -1,0 +1,21 @@
+{
+  "spec_version": "1",
+  "run_id": "20261128-222609_C_case-005",
+  "case_id": "case-005",
+  "method": "C",
+  "report_sha256": "cb334c46fd991541fec42d6b0b9005ab0630c7a7a844f1c2b31d843ab60d08db",
+  "conclusion": "cause_candidate",
+  "top_candidate": {
+    "index": 1,
+    "confidence": "high",
+    "summary": "src/shopcalc/loader.py 20번째 줄에 컬럼 이름이 오타로 들어가 있다(`taxble`이어야 할 자리가 아니라 `taxable`이어야 함). 그래서 csv.DictReader 행에서 KeyError가 난다."
+  },
+  "top_candidate_key": "column_name_typo",
+  "verdict": "match",
+  "matched_candidate": 1,
+  "partial_reasons": [],
+  "rationale": "loader.py 20행이 열 이름을 `taxble`로 읽는 오타라고 했다. 요약 문장은 어색하지만 추론에서 `taxable`이 맞는 이름임을 분명히 했다.",
+  "grader": "claude (1차 채점, 분석을 만든 쪽)",
+  "graded_on": "2026-11-28",
+  "review": null
+}

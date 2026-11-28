@@ -1,0 +1,21 @@
+{
+  "spec_version": "1",
+  "run_id": "20261128-222541_C_case-004",
+  "case_id": "case-004",
+  "method": "C",
+  "report_sha256": "f53d8614770c67f13afa827eae244051b4e9909d81c7d26aebe6fb8c7fc2e4a5",
+  "conclusion": "insufficient_evidence",
+  "top_candidate": {
+    "index": 1,
+    "confidence": "medium",
+    "summary": "외부 release asset인 test-data의 prices.csv 단가가 테스트 기대값을 만들 때 쓴 단가와 다를 가능성이 큽니다."
+  },
+  "top_candidate_key": "external_price_data",
+  "verdict": "match",
+  "matched_candidate": 1,
+  "partial_reasons": [],
+  "rationale": "보류하면서 내려받은 prices.csv의 단가가 달라졌을 가능성을 1순위로 들었고, 확인 방법에 같은 파일을 내려받아 단가를 확인하는 단계가 있다.",
+  "grader": "claude (1차 채점, 분석을 만든 쪽)",
+  "graded_on": "2026-11-28",
+  "review": null
+}

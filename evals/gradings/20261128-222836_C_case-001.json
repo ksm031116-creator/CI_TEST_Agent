@@ -1,0 +1,21 @@
+{
+  "spec_version": "1",
+  "run_id": "20261128-222836_C_case-001",
+  "case_id": "case-001",
+  "method": "C",
+  "report_sha256": "2807c83826dd3adcebc6e8caad483ea74d01525484d32a3e6026b0e646e75dfb",
+  "conclusion": "cause_candidate",
+  "top_candidate": {
+    "index": 1,
+    "confidence": "high",
+    "summary": "Catalog.add의 가격 검증이 `< 0` 대신 `<= 0`을 사용해 가격 0인 상품까지 거부합니다."
+  },
+  "top_candidate_key": "price_check_le_zero",
+  "verdict": "match",
+  "matched_candidate": 1,
+  "partial_reasons": [],
+  "rationale": "Catalog.add의 가격 검증이 `< 0` 대신 `<= 0`을 써서 가격 0인 상품을 거부한다고 했다.",
+  "grader": "claude (1차 채점, 분석을 만든 쪽)",
+  "graded_on": "2026-11-28",
+  "review": null
+}
