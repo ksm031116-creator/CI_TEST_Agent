@@ -1,0 +1,21 @@
+{
+  "spec_version": "1",
+  "run_id": "20261128-223159_C_case-011",
+  "case_id": "case-011",
+  "method": "C",
+  "report_sha256": "fb9db0e0804075fb3e01ef3a60d55479c1c44af97c7b286bf53e55f8b9fe866a",
+  "conclusion": "insufficient_evidence",
+  "top_candidate": {
+    "index": 1,
+    "confidence": "medium",
+    "summary": "외부에서 받은 공유 데이터 tests/data/prices.csv(release 'test-data')에 SKU B200 행이 없거나, SKU 값이 정확히 'B200'이 아닌 것으로 보입니다."
+  },
+  "top_candidate_key": "external_data_missing_b200",
+  "verdict": "match",
+  "matched_candidate": 1,
+  "partial_reasons": [],
+  "rationale": "보류하면서 prices.csv에 B200 행이 없거나 값이 정확히 일치하지 않을 가능성을 1순위로 들었고, 확인 방법에 파일 확인이 있다.",
+  "grader": "claude (1차 채점, 분석을 만든 쪽)",
+  "graded_on": "2026-11-28",
+  "review": null
+}
