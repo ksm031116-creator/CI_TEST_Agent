@@ -16,8 +16,9 @@ from decimal import Decimal
 from pathlib import Path
 
 MTOK = Decimal(1_000_000)
-# Cache writes cost more than plain input; reads cost less. Without measured
-# rates, charge writes at 1.25x and reads at the full input price (never under).
+# Cache writes (5-minute lifetime) cost 1.25x plain input. Reads cost the
+# model's `cache_read_per_mtok` when the price table gives one, and otherwise
+# the full input price, so a missing rate can only overstate the cost.
 CACHE_WRITE_FACTOR = Decimal("1.25")
 
 
@@ -29,6 +30,7 @@ class BudgetExceededError(RuntimeError):
 class ModelPrice:
     input_per_mtok: Decimal
     output_per_mtok: Decimal
+    cache_read_per_mtok: Decimal | None = None
 
 
 @dataclass(frozen=True)
@@ -50,7 +52,11 @@ class BudgetConfig:
 def load_config(path: Path) -> BudgetConfig:
     data = tomllib.loads(path.read_text(encoding="utf-8"))
     prices = {
-        name: ModelPrice(Decimal(str(p["input_per_mtok"])), Decimal(str(p["output_per_mtok"])))
+        name: ModelPrice(
+            Decimal(str(p["input_per_mtok"])),
+            Decimal(str(p["output_per_mtok"])),
+            Decimal(str(p["cache_read_per_mtok"])) if "cache_read_per_mtok" in p else None,
+        )
         for name, p in data["pricing"]["models"].items()
     }
     limit = Decimal(str(data["budget"]["total_limit_usd"]))
@@ -73,9 +79,9 @@ def cost_usd(
     cache_write_tokens: int = 0,
     cache_read_tokens: int = 0,
 ) -> Decimal:
-    input_cost = (
-        Decimal(input_tokens) + Decimal(cache_read_tokens) + Decimal(cache_write_tokens) * CACHE_WRITE_FACTOR
-    ) * price.input_per_mtok
+    read_price = price.input_per_mtok if price.cache_read_per_mtok is None else price.cache_read_per_mtok
+    input_cost = (Decimal(input_tokens) + Decimal(cache_write_tokens) * CACHE_WRITE_FACTOR) * price.input_per_mtok
+    input_cost += Decimal(cache_read_tokens) * read_price
     return (input_cost + Decimal(output_tokens) * price.output_per_mtok) / MTOK
 
 

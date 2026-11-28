@@ -358,3 +358,39 @@ def attempt(kind, stop_reason="end_turn", citation_problems=()):
 def test_first_reply_check_of_a_method_c_run_looks_at_its_first_report(attempts, expected):
     manifest = {"run_id": "r", "method": "C", "attempts": attempts}
     assert score_run(manifest, report(LOG_EVIDENCE), LABEL, None, None).first_reply_passed is expected
+
+
+def test_prompt_caching_is_off_unless_asked_for(reader, junit, ledger):
+    client = FakeClient(tools(READ_APP), report(CODE_EVIDENCE))
+    run_agent(reader, junit, client, ledger, "t")
+    assert all("cache" not in call for call in client.calls)
+    client = FakeClient(tools(READ_APP), report(CODE_EVIDENCE))
+    run_agent(reader, junit, client, ledger, "t", cache=True)
+    assert [call["cache"] for call in client.calls] == [True, True]
+
+
+def test_cached_tokens_are_recorded_and_priced(reader, junit, tmp_path):
+    config = BudgetConfig(
+        model="m",
+        effort="medium",
+        max_output_tokens=1000,
+        total_limit_usd=Decimal("1"),
+        pricing_date="2026-11-03",
+        prices={"m": ModelPrice(Decimal("4"), Decimal("20"), Decimal("0.2"))},
+    )
+    ledger = UsageLedger(tmp_path / "usage.jsonl", config)
+    text = json.dumps(report(LOG_EVIDENCE))
+    reply = ModelReply(
+        text=text,
+        content=[{"type": "text", "text": text}],
+        stop_reason="end_turn",
+        input_tokens=100,
+        output_tokens=500,
+        cache_write_tokens=1000,
+        cache_read_tokens=10000,
+    )
+    result = run_agent(reader, junit, FakeClient(reply), ledger, "t", cache=True)
+    # 100 * 4 + 1000 * 1.25 * 4 + 10000 * 0.2 + 500 * 20, per million tokens.
+    assert result.cost_usd == Decimal("0.0174")
+    entry = ledger.entries()[0]
+    assert (entry["cache_write_tokens"], entry["cache_read_tokens"]) == (1000, 10000)

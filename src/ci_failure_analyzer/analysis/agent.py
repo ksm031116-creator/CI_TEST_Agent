@@ -141,6 +141,7 @@ def run_agent(
     max_model_calls: int = MAX_MODEL_CALLS,
     max_tool_calls: int = MAX_TOOL_CALLS,
     max_run_cost_usd: Decimal = MAX_RUN_COST_USD,
+    cache: bool = False,
 ) -> AgentResult:
     """Analyze one bundle with method C. Raises `BudgetExceededError` before a call that may not fit."""
     if max_model_calls <= RESERVED_MODEL_CALLS:
@@ -157,6 +158,8 @@ def run_agent(
     limit_reached: str | None = None
     tools_allowed = True
     corrected = False
+    # Passed only when on, so a run without caching sends the same request as before.
+    options = {"cache": True} if cache else {}
 
     def spent() -> Decimal:
         return sum((c.cost_usd for c in calls), Decimal("0"))
@@ -173,6 +176,7 @@ def run_agent(
             tools=TOOL_DEFINITIONS,
             # The tool list stays the same for the whole run; only the choice changes.
             tool_choice=None if tools_allowed else _NO_TOOLS,
+            **options,
         )
         cost = ledger.record(
             config.model,
