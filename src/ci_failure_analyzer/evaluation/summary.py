@@ -51,8 +51,43 @@ def case_summary(groups: list[list[RunScore]]) -> dict:
     }
 
 
+def headline_summary(groups: list[list[RunScore]], runs_per_case: int) -> dict:
+    """The final evaluation's fixed metrics for one method (docs/grading_spec.md).
+
+    `groups` holds every case of the split, oldest run first, also a case
+    without a run. Only the first `runs_per_case` runs of a case count, so a
+    later rerun cannot replace a result. A missing run is not a match: a case
+    with fewer runs cannot be "all runs match", and the denominators are the
+    split's cases and the runs that were due.
+    """
+    if runs_per_case < 1:
+        raise ValueError("runs_per_case must be at least 1")
+    counted = [g[:runs_per_case] for g in groups]
+    matches = [sum(s.verdict == MATCH for s in g) for g in counted]
+    runs = [s for g in counted for s in g]
+    judged = [s for s in runs if s.verdict_source in ("grader", "reviewed")]
+    return {
+        "runs_per_case": runs_per_case,
+        "cases": len(groups),
+        "complete_cases": sum(len(g) == runs_per_case for g in counted),
+        "runs_due": len(groups) * runs_per_case,
+        "runs_counted": len(runs),
+        "extra_runs_ignored": sum(len(g) for g in groups) - len(runs),
+        "all_runs_match": sum(count == runs_per_case for count in matches),
+        "majority_match": sum(2 * count > runs_per_case for count in matches),
+        "runs_match": sum(matches),
+        "runs_match_or_withheld": sum(s.verdict == MATCH or s.withheld for s in runs),
+        "ungraded_runs": sum(s.verdict is None for s in runs),
+        "reviewed": {"reviewed": sum(s.reviewed for s in judged), "judged": len(judged)},
+    }
+
+
 def cost_summary(manifests: list[dict]) -> dict:
     """Calls, tokens, cost and duration of one method's runs.
+
+    `input_tokens` is everything the model read: tokens billed as plain input
+    plus tokens written to and read from the prompt cache. The manifests keep
+    the three apart; a run without caching has only the first.
 
     Averages and the median are over runs that called the model; a run decided
     without a call (out of scope) costs nothing and would only pull them down.
@@ -67,7 +102,11 @@ def cost_summary(manifests: list[dict]) -> dict:
         "runs_with_calls": count,
         "model_calls": sum(m.get("model_calls") or 0 for m in manifests),
         "tool_calls": sum(m.get("tool_call_count") or 0 for m in manifests),
-        "input_tokens": sum(m.get("input_tokens") or 0 for m in manifests),
+        "input_tokens": sum(
+            (m.get("input_tokens") or 0) + (m.get("cache_write_tokens") or 0) + (m.get("cache_read_tokens") or 0)
+            for m in manifests
+        ),
+        "cache_read_tokens": sum(m.get("cache_read_tokens") or 0 for m in manifests),
         "output_tokens": sum(m.get("output_tokens") or 0 for m in manifests),
         "cost_usd": f"{cost:.6f}",
         "cost_usd_per_run": f"{cost / count:.6f}" if count else None,
