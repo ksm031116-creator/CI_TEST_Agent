@@ -16,7 +16,7 @@ from ci_failure_analyzer.evaluation.grading import (
     top_candidate_index,
     wrong_high_candidates,
 )
-from ci_failure_analyzer.evaluation.summary import case_summary, cost_summary, match_counts, method_summary
+from ci_failure_analyzer.evaluation.summary import case_summary, cost_summary, headline_summary, match_counts, method_summary
 
 SHA = "a" * 64
 LABEL = {
@@ -258,6 +258,7 @@ def test_cost_summary_adds_manifests_and_averages_only_runs_that_called_the_mode
         "model_calls": 4,
         "tool_calls": 5,
         "input_tokens": 400,
+        "cache_read_tokens": 0,
         "output_tokens": 40,
         "cost_usd": "0.400001",
         "cost_usd_per_run": "0.200000",
@@ -267,6 +268,44 @@ def test_cost_summary_adds_manifests_and_averages_only_runs_that_called_the_mode
     }
     empty = cost_summary([{"model_calls": 0, "cost_usd": "0"}])
     assert empty["cost_usd"] == "0.000000" and empty["cost_usd_per_run"] is None and empty["median_duration_seconds"] is None
+
+
+def test_cost_summary_counts_cached_tokens_as_input():
+    manifests = [
+        {"model_calls": 2, "input_tokens": 50, "cache_write_tokens": 400, "cache_read_tokens": 300, "output_tokens": 5, "cost_usd": "0.01"},
+        {"model_calls": 1, "input_tokens": 100, "output_tokens": 10, "cost_usd": "0.02"},
+    ]
+    summary = cost_summary(manifests)
+    assert summary["input_tokens"] == 850
+    assert summary["cache_read_tokens"] == 300
+
+
+def test_headline_summary_counts_the_first_runs_and_never_a_missing_one():
+    groups = [
+        [_score("c1", "A", MATCH), _score("c1", "A", MATCH), _score("c1", "A", MATCH), _score("c1", "A", MISMATCH)],
+        [_score("c2", "A", MATCH), _score("c2", "A", PARTIAL, withheld=True), _score("c2", "A", MATCH)],
+        [_score("c3", "A", MATCH), _score("c3", "A", MATCH)],
+        [_score("c4", "A", MISMATCH), _score("c4", "A", None, verdict_source="ungraded"), _score("c4", "A", MATCH)],
+        [],
+    ]
+    assert headline_summary(groups, 3) == {
+        "runs_per_case": 3,
+        "cases": 5,
+        "complete_cases": 3,
+        "runs_due": 15,
+        "runs_counted": 11,
+        "extra_runs_ignored": 1,
+        "all_runs_match": 1,
+        "majority_match": 3,
+        "runs_match": 8,
+        "runs_match_or_withheld": 9,
+        "ungraded_runs": 1,
+        "reviewed": {"reviewed": 0, "judged": 10},
+    }
+    # A later fourth run cannot turn two matches into "all runs match".
+    assert headline_summary([[_score("c", "A", MATCH), _score("c", "A", MATCH)]], 3)["all_runs_match"] == 0
+    with pytest.raises(ValueError):
+        headline_summary(groups, 0)
 
 
 def test_match_counts_leave_a_method_without_runs_empty():
